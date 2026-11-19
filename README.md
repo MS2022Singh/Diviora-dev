@@ -5,6 +5,7 @@
 
 Contents
 0. How your changes reach users (automatic updates)
+0a. One-time setup: public download repository
 0b. Publish your own folder to every user (step by step)
 1. What is public and what is private
 2. One-time GitHub setup (secrets and variables)
@@ -32,9 +33,28 @@ What users see for an app update:
 - Only Google Play can update fully in the background. That needs a Play Console account (one-time $25), the private
   signing key (§6) and Play review.
 
-Requirements: the `Diviora` repository and its Releases page must stay **public** (apps read
-`https://github.com/MS2022Singh/Diviora/releases/latest/download/version.json`), and every release needs a **higher**
+Requirements: the public **`Diviora-releases`** repository must exist (§0a), because apps read
+`https://github.com/MS2022Singh/Diviora-releases/releases/latest/download/version.json`. Every release also needs a **higher**
 `diviora.versionCode` in `gradle.properties`.
+
+## 0a. One-time setup: public download repository (your code stays private)
+`Diviora` (code) is **private**. Users download from a separate **public** repository that holds only installers and an install guide.
+1. github.com → **+** → **New repository** → name **`Diviora-releases`** → **Public** → tick **Add a README file** → **Create repository**.
+2. Create a token that can publish there: your profile picture → **Settings → Developer settings → Personal access tokens →
+   Fine-grained tokens → Generate new token**.
+   - Token name: `diviora-releases-publisher` · Expiration: 1 year (set a calendar reminder to renew it)
+   - **Repository access → Only select repositories → `MS2022Singh/Diviora-releases`**
+   - **Permissions → Repository permissions → Contents → Read and write**
+   - **Generate token** → **copy it now** (it is shown only once).
+3. `Diviora` repo → **Settings → Secrets and variables → Actions → Secrets → New repository secret** → name **`RELEASES_TOKEN`**,
+   paste the token → **Add secret**.
+4. `Diviora` → **Actions → Build installers → Run workflow** (main). When it is green, the files and the install guide appear at
+   **https://github.com/MS2022Singh/Diviora-releases/releases/latest**. Share that link with users.
+5. If a build log says *"Tag creation … is blocked by repository rules"*, open that repository's **Settings → Rules → Rulesets**
+   and delete or disable the tag ruleset (or add *Repository admin* as a bypass).
+
+Every later push to `main` publishes a new version there (tag `v<version>`), and installed apps offer the update.
+Users of **0.5.0 or older** have no updater yet, so they install 0.6.0 once by hand; after that, updates are offered automatically.
 
 ## 0b. Publish your own folder to every user (step by step)
 **The idea:** users' apps cannot reach files on your computer, because your PC is not on the internet. So your folder is
@@ -124,16 +144,15 @@ off, every user loses the content. Hosting (Parts 2–7) avoids all of that and 
 ## 1. What is public and what is private
 | Item | Who can see it |
 |---|---|
-| `MS2022Singh/Diviora` repository (code, README, INSTALL, USER_GUIDE) | **Everyone**, because the repository is public |
-| Releases page and installers | Everyone (needed so users can download) |
+| `MS2022Singh/Diviora` repository (all code and docs) | **Only you** (private) |
+| `MS2022Singh/Diviora-releases` (installers + install guide) | Everyone (public, so users can download and apps can update) |
+| `MS2022Singh/diviora-content` (your published media + catalog) | Everyone (public, so apps can stream it) |
 | GitHub **Secrets** (`DIVIORA_DEV_PASSPHRASE`, keystore) | Only you. They are never shown again after saving, not even to you. |
 | GitHub **Variables** (`DIVIORA_CATALOG_URL`) | Repository admins in Settings. The URL itself ends up inside the app. |
 | This guide, the catalog template and the validator | Only you, if kept in a private repo |
 | Developer options inside the app | Only someone who knows the passphrase (release builds), or anyone running a debug build |
 
-To hide the code as well, make `Diviora` private (**Settings → General → Danger Zone → Change visibility**). Users
-would then need a GitHub login to reach the Releases page, so distribute the files another way (your website, Google
-Drive, the Play Store). Older versions of public files remain readable in git history until the repo is made private.
+Anyone who had already downloaded or forked the code while it was public keeps that copy.
 
 ## 2. One-time GitHub setup
 Open **https://github.com/MS2022Singh/Diviora → Settings** (top menu of the repo; you must be signed in as the owner).
@@ -158,7 +177,7 @@ Open **https://github.com/MS2022Singh/Diviora → Settings** (top menu of the re
   Any push to `main` also rebuilds.
 - Wait for the green tick (about 15–25 minutes). Open the run → job **android** → step **Build APK**. The log shows
   `Developer unlock: enabled` and `Catalog: https://…`. If you see a yellow warning *"DIVIORA_DEV_PASSPHRASE secret is not set"*, repeat 2a.
-- The new files replace the old ones at **Releases → latest**.
+- The new files are published at **https://github.com/MS2022Singh/Diviora-releases/releases/latest** (needs §0a).
 
 ## 3. Content sources: the three developer methods
 
