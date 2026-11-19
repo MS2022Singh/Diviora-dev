@@ -4,7 +4,6 @@ import json, sys
 p = sys.argv[1]
 data = open(p, "rb").read()
 errors, warnings = [], []
-if len(data) > 2 * 1024 * 1024: errors.append("file is larger than 2 MB")
 c = json.loads(data)
 if c.get("version") != 1: errors.append("version must be 1")
 if not str(c.get("name", "")).strip(): errors.append("name is required")

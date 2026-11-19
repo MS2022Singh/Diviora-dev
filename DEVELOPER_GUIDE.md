@@ -7,6 +7,9 @@ Contents
 0. How your changes reach users (automatic updates)
 0a. Optional: private code with a public download repository
 0b. Publish your own folder to every user (step by step)
+0c. Create the private Diviora-dev repository (step by step)
+0d. Downloads: allow or block offline saving (developer switch)
+0e. Google Play distribution: requirements and every step
 1. What is public and what is private
 2. One-time GitHub setup (secrets and variables)
 3. Content sources: the three developer methods, step by step
@@ -96,7 +99,10 @@ D:\My Media\                ← the folder you publish (your originals are never
       Morning Prayer.mp4
 ```
 - Best formats for every device: **MP3 or M4A** for audio, **MP4 (H.264/AAC)** for video. FLAC/OGG/WebM/MKV play on Android only.
-- Keep each file **under 100 MB** and the total **under about 1 GB** (GitHub limits). For more, see Part 7.
+- **DIVIORA has no size or count limit** on files, folders or the catalog. Only the *host* may: GitHub Pages refuses
+  files over 100 MB and is meant for sites under about 1 GB. The publisher warns about this only when you publish to
+  GitHub Pages. For unlimited sizes use Part 7 (Cloudflare R2 / S3 / your own server).
+- Add `--allow-download` to the command to let users save items for offline playback (default: stream only, see §0d).
 
 ### Part 4: publish (first time)
 Open a terminal (Windows: **Start → "Terminal"** or **Command Prompt**; Mac: **Terminal**) and run one line:
@@ -144,6 +150,108 @@ Use storage built for media, for example **Cloudflare R2** (10 GB free, no downl
 Possible, but not recommended: your PC would need to be on 24/7, reachable from the internet over HTTPS (router port
 forwarding or a tunnel such as Cloudflare Tunnel with your own domain), and fast enough for all users at once. If it is
 off, every user loses the content. Hosting (Parts 2–7) avoids all of that and is free at this scale.
+
+## 0c. Create the private `Diviora-dev` repository (step by step)
+This keeps this guide, the publisher and the catalog template private, with history and backups.
+1. Sign in at **github.com** as **MS2022Singh**.
+2. Top-right **+** → **New repository**.
+3. **Owner:** MS2022Singh · **Repository name:** `Diviora-dev` · **Description:** "DIVIORA developer tools (private)".
+4. Choose **Private**.
+5. Leave **Add a README file**, **.gitignore** and **license** all **unticked**, so the repository is empty.
+6. Click **Create repository**.
+7. Give Claude access, if Claude's GitHub App is limited to selected repositories: github.com → your picture →
+   **Settings → Applications → Installed GitHub Apps → Claude → Configure → Repository access** → add **Diviora-dev** → **Save**.
+   (If it says *All repositories*, nothing to do.)
+8. Tell Claude *"Diviora-dev is created"*. Claude pushes this guide, `scripts/publish_content.py`, `scripts/validate-catalog.py`
+   and the `content-server/` template there.
+9. On your computer: GitHub Desktop → **File → Clone repository** → `MS2022Singh/Diviora-dev`, so you always have the latest tools.
+Only you (and collaborators you invite under **Settings → Collaborators**) can see it.
+
+## 0d. Downloads: allow or block offline saving (developer switch)
+By default online items are **stream only**. You decide, for **all users**, in the catalog:
+| Where | Setting | Effect |
+|---|---|---|
+| Whole catalog | `"allowDownload": true` (publisher: `--allow-download`) | Users get **⋮ → Download for offline** on every online item |
+| One item | `"download": true` or `"download": false` on that item | Overrides the catalog setting for that item |
+| Turn it off later | remove `--allow-download` (or set `false`) and publish | At the next sync (start-up or within an hour) every device **deletes** its saved copies |
+
+Saved copies live in the app's private storage, play without internet (also in routines), and are deleted when the app is uninstalled.
+
+**Developer options → Downloads** (your device only, for testing) shows whether the built-in catalog currently allows
+downloads, and has **Follow catalog / Allow / Block** to test both cases on your phone without changing what users get.
+Downloads protect nothing: the media URLs are public, so a determined person can still save them. Don't publish anything
+that must not be copied.
+
+## 0e. Google Play distribution: requirements and every step
+### What changes compared with GitHub downloads
+| | GitHub Releases (now) | Google Play |
+|---|---|---|
+| Updates | App offers them, user taps Install | Fully automatic, by Play |
+| Build | `github` flavor APK (self-updater, public sideload key) | **`play` flavor AAB**: no self-updater (Play forbids it), signed with your **private upload key** |
+| Cost | Free | One-time **US$25** developer registration |
+| Review | None | Google review for every release (hours to days) |
+
+Both can run side by side. They use the same app id `com.diviora.music`, so a phone has one or the other. To switch, uninstall first.
+⚠️ **The application id can never change after the first Play upload.** If you want your own (for example `com.ms2022singh.diviora`),
+change `diviora.applicationId` in `gradle.properties` **before** step 4.
+
+### Requirements checklist
+- [ ] Google account + **Play Console developer account** (US$25, identity verification with a government ID; an organisation also needs a **D-U-N-S number**).
+- [ ] **New personal accounts:** a **closed test with at least 12 testers opted in for 14 days in a row** before you can apply for production.
+- [ ] **Private upload key** (`release.jks`), backed up offline (step 2). Play App Signing holds the final app signing key.
+- [ ] **Target API level** at Google's current minimum (the app targets API 36; Google raises the minimum every August, so check Play Console's warnings).
+- [ ] **Privacy policy** at a public URL, e.g. the `PRIVACY.md` page on GitHub, or a page on your GitHub Pages site.
+- [ ] **Store listing assets:** app name (≤30 characters), short description (≤80), full description (≤4000), icon **512×512 PNG**,
+      feature graphic **1024×500**, at least **2 phone screenshots** (plus 7" and 10" tablet screenshots if you offer tablets).
+- [ ] **App content forms:** Data safety, Ads (none), Content rating (IARC questionnaire), Target audience (choose 13+ or 18+ unless
+      you design for children), App access (no login needed), and declarations for sensitive permissions:
+      **Foreground service** (type *media playback*: playing audio in the background), and **Photo and video permissions**
+      (`READ_MEDIA_VIDEO`: a media player's core function is playing the user's own videos). Play may ask for a short screen recording.
+- [ ] **Content rights:** everything in your catalog must be yours or licensed. Don't use YouTube or Spotify logos in the listing,
+      and don't imply you are affiliated with them. Embedded YouTube/Spotify players are allowed under their terms.
+- [ ] Note: Google is rolling out **developer verification for all Android apps, including APKs installed outside Play** (from
+      2026 in some countries, then worldwide). Register your identity in the Android Developer Console when it applies to your
+      users' countries, or GitHub APKs may not install on certified phones there.
+
+### Step by step
+1. **Create the developer account:** https://play.google.com/console/signup → choose *Personal* (or *Organisation*) →
+   pay US$25 → finish identity verification (can take a few days).
+2. **Create your private upload key (once)** on your computer (needs Java, e.g. from Android Studio or Temurin):
+   ```bash
+   keytool -genkeypair -v -keystore release.jks -alias diviora -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   It asks for a password and your name. Keep `release.jks` and the password safe (password manager + an offline copy).
+   **Never** commit it to git.
+3. **Store the key as GitHub secrets** (`Diviora` → Settings → Secrets and variables → Actions → Secrets):
+   - `DIVIORA_KEYSTORE_BASE64`: the file as text. macOS/Linux: `base64 -w0 release.jks` (macOS: `base64 -i release.jks`);
+     Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("release.jks"))`. Paste the whole output.
+   - `DIVIORA_KEYSTORE_PASSWORD`, `DIVIORA_KEY_ALIAS` (= `diviora`), `DIVIORA_KEY_PASSWORD` (usually the same password).
+4. **Build the Play bundle:** `Diviora` → **Actions → Google Play bundle → Run workflow** (track: `none`) → when green, open the run →
+   **Artifacts → play-bundle** → download → unzip → `DIVIORA-Music-Play.aab`.
+   Locally instead: put `release.jks` in the project folder and run `./gradlew :app:bundlePlayRelease` with the env vars
+   `DIVIORA_KEYSTORE_PASSWORD`, `DIVIORA_KEY_ALIAS`, `DIVIORA_KEY_PASSWORD`.
+5. **Create the app in Play Console:** **Create app** → name *DIVIORA Music* → App, Free → accept declarations → **Create**.
+6. **Set up your app** (Dashboard checklist): privacy policy URL, app access, ads, content rating, target audience, data safety
+   (declare: no data collected or shared, unless you add analytics later), government apps (no), financial features (no),
+   health (no), and the permission declarations above.
+7. **Store listing:** **Grow → Store presence → Main store listing** → texts, icon, feature graphic, screenshots
+   (take them on your phone), category **Music & Audio**, contact email.
+8. **Internal testing (fast, no review wait):** **Test and release → Testing → Internal testing → Create new release** →
+   accept **Play App Signing** → upload the `.aab` → release notes → **Save → Review → Roll out**. Add testers by email and open the
+   opt-in link on your phone to install from Play.
+9. **Closed testing (required for new personal accounts):** **Closed testing → Create track** → add **at least 12 testers**
+   (email list or Google Group) → upload the same `.aab` → roll out → keep at least 12 testers opted in for **14 days**.
+10. **Production:** Dashboard → **Apply for production** → answer the questions → when approved, **Production → Create new release** →
+    upload the newest `.aab` → choose countries → **Roll out**. Review takes hours to a few days.
+11. **Each update:** raise `diviora.versionCode` (and `versionName`) in `gradle.properties`, push to `main`, run
+    **Google Play bundle**, and upload the new `.aab` to the track (or automate it, below). Play updates users' phones automatically.
+
+### Optional: upload automatically from GitHub
+1. Google Cloud Console → create a project → **IAM → Service accounts → Create** → **Keys → Add key → JSON** → download.
+2. Play Console → **Users and permissions → Invite new user** → the service-account email → give *Release* permissions for DIVIORA.
+3. GitHub secret `PLAY_SERVICE_ACCOUNT_JSON` = the whole JSON file text.
+4. **Actions → Google Play bundle → Run workflow** with track `internal` (or `alpha` = closed, `beta` = open, `production`).
+   It uploads as a **draft**; you press **Roll out** in Play Console.
 
 ---
 
@@ -206,9 +314,9 @@ Open **https://github.com/MS2022Singh/Diviora → Settings** (top menu of the re
    Sources added this way exist **only on that phone**. To reach users, use Method A.
 
 ### Method C: debug build over USB (no passphrase needed)
-1. On a computer with the Android SDK: `./gradlew :app:assembleDebug`
+1. On a computer with the Android SDK: `./gradlew :app:assembleGithubDebug`
 2. Enable **Developer options → USB debugging** on the phone, connect it by USB, then run
-   `adb install -r app/build/outputs/apk/debug/app-debug.apk`
+   `adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk`
 3. The debug app ("DIVIORA Music", package `com.diviora.music.debug`) installs **next to** the normal app and
    always shows **Settings → Developer options**. Never share debug APKs with users.
 
@@ -302,7 +410,8 @@ Publish only content you own or are licensed to distribute.
 | Task | Command (Windows: use `gradlew.bat`) |
 |---|---|
 | Tests + Android lint | `./gradlew check :desktop:test` |
-| Android release APK | `./gradlew :app:assembleRelease` |
+| Android release APK (GitHub) | `./gradlew :app:assembleGithubRelease` |
+| Google Play bundle (AAB) | `./gradlew :app:bundlePlayRelease` (needs `release.jks`, §0e) |
 | Desktop app (run) | `./gradlew -Pdiviora.skipAndroid=true :desktop:run` |
 | Desktop installer for this OS | `./gradlew -Pdiviora.skipAndroid=true :desktop:packageMsi` / `packageDmg` / `packageDeb` |
 | Local build with your catalog/passphrase | add `-Pdiviora.catalogUrl=https://… -Pdiviora.devPassphrase=…` (never commit these) |

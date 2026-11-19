@@ -13,6 +13,8 @@ What it does (your original files are never modified):
      ("Artist - Title.mp3"); one album and playlist per folder; folder.jpg/cover.jpg becomes the artwork.
   5. With --push: git commit + push in --site, so GitHub Pages publishes it and every app updates within an hour.
 
+DIVIORA has no size or count limit. Only the host may (GitHub Pages: 100 MB per file, ~1 GB per site).
+--allow-download lets users save items for offline playback; leave it off to keep streaming only.
 Item ids come from the file's path, so favourites and schedules survive re-runs. Renaming or moving a file gives it a new id.
 Only standard Python 3.8+ is required. ffprobe (from FFmpeg) is optional and improves titles and durations.
 """
@@ -66,6 +68,7 @@ def main():
     ap.add_argument("--base-url", required=True, help="Public address of --site, e.g. https://ms2022singh.github.io/diviora-content/")
     ap.add_argument("--name", default="DIVIORA Featured", help="Section title users see")
     ap.add_argument("--push", action="store_true", help="git commit and push --site after building")
+    ap.add_argument("--allow-download", action="store_true", help="Let users save items for offline playback (default: stream only)")
     ap.add_argument("--dry-run", action="store_true", help="Show what would happen without copying anything")
     a = ap.parse_args()
 
@@ -78,6 +81,7 @@ def main():
     if site == src or src in site.parents:
         sys.exit("ERROR: --site must be a different folder from --source (not inside it)")
     media_dir = site / "media"
+    on_github = ".github.io/" in base  # GitHub Pages has its own limits; DIVIORA itself has none.
 
     files = sorted(p for p in src.rglob("*") if p.is_file() and p.suffix.lower() in AUDIO | VIDEO and not p.name.startswith("."))
     if not files:
@@ -92,8 +96,8 @@ def main():
         wanted.add(dest.resolve())
         size = f.stat().st_size
         total += size
-        if size > GITHUB_FILE_LIMIT:
-            warnings.append(f"{rel}: {size // (1024*1024)} MB is over GitHub's 100 MB file limit (use another host or compress it)")
+        if on_github and size > GITHUB_FILE_LIMIT:
+            warnings.append(f"{rel}: {size // (1024*1024)} MB: GitHub Pages refuses files over 100 MB (DIVIORA has no limit; use R2/S3 or your own server for this file)")
         if f.suffix.lower() not in DESKTOP_OK:
             warnings.append(f"{rel}: {f.suffix} plays on Android but not on the desktop app (use MP3/M4A/MP4 for both)")
         if not a.dry_run:
@@ -141,12 +145,11 @@ def main():
         "version": 1,
         "name": a.name,
         "description": f"Published {datetime.now():%Y-%m-%d %H:%M} from {src.name}",
+        "allowDownload": bool(a.allow_download),
         "items": items,
         "playlists": [{"id": slug(k), "title": k, "itemIds": v} for k, v in playlists.items() if len(playlists) > 1 or k != a.name],
     }
     text = json.dumps(catalog, indent=2, ensure_ascii=False)
-    if len(text.encode()) > 2 * 1024 * 1024:
-        sys.exit("ERROR: catalog.json would be over 2 MB; split your media into fewer items")
     if not a.dry_run:
         site.mkdir(parents=True, exist_ok=True)
         (site / "catalog.json").write_text(text + "\n", encoding="utf-8")
@@ -156,8 +159,9 @@ def main():
         print("WARN ", w)
     print(f"{len(items)} items ({sum(i['type']=='audio' for i in items)} audio, {sum(i['type']=='video' for i in items)} video), "
           f"{len(catalog['playlists'])} playlists, {total / 1e6:.1f} MB, {removed} old file(s) removed")
-    if total > 900 * 1024 * 1024:
-        print("WARN  GitHub Pages sites should stay under 1 GB in total; consider Cloudflare R2 / S3 for large libraries")
+    if on_github and total > 900 * 1024 * 1024:
+        print("WARN  GitHub Pages sites should stay under 1 GB in total; for unlimited size use Cloudflare R2 / S3 / your own server (guide §0b Part 7)")
+    print("Downloads for users:", "ALLOWED (offline save)" if a.allow_download else "OFF (stream only)")
     print("Catalog URL:", base + "catalog.json")
 
     if a.push and not a.dry_run:
