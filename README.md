@@ -1,0 +1,204 @@
+# DIVIORA Music — Developer Guide (PRIVATE)
+
+> Keep this file in a **private** repository (for example `MS2022Singh/Diviora-dev`). Do not copy it into the public
+> `Diviora` repository: anything in a public repository can be read by anyone.
+
+Contents
+1. What is public and what is private
+2. One-time GitHub setup (secrets and variables)
+3. Content sources: the three developer methods, step by step
+4. Creating a catalog, step by step
+5. Updating, removing and checking content
+6. Building and releasing
+7. Developer options on desktop
+8. Troubleshooting
+9. Security notes
+
+---
+
+## 1. What is public and what is private
+| Item | Who can see it |
+|---|---|
+| `MS2022Singh/Diviora` repository (code, README, INSTALL, USER_GUIDE) | **Everyone**, because the repository is public |
+| Releases page and installers | Everyone (needed so users can download) |
+| GitHub **Secrets** (`DIVIORA_DEV_PASSPHRASE`, keystore) | Only you. They are never shown again after saving, not even to you. |
+| GitHub **Variables** (`DIVIORA_CATALOG_URL`) | Repository admins in Settings. The URL itself ends up inside the app. |
+| This guide, the catalog template and the validator | Only you, if kept in a private repo |
+| Developer options inside the app | Only someone who knows the passphrase (release builds), or anyone running a debug build |
+
+To hide the code as well, make `Diviora` private (**Settings → General → Danger Zone → Change visibility**). Users
+would then need a GitHub login to reach the Releases page, so distribute the files another way (your website, Google
+Drive, the Play Store). Older versions of public files remain readable in git history until the repo is made private.
+
+## 2. One-time GitHub setup
+Open **https://github.com/MS2022Singh/Diviora → Settings** (top menu of the repo; you must be signed in as the owner).
+
+### 2a. Developer passphrase (secret)
+1. **Settings → Secrets and variables → Actions → Secrets tab → New repository secret**.
+2. Name: `DIVIORA_DEV_PASSPHRASE` (exactly, in capitals).
+3. Secret: a long passphrase you will remember, for example `violet-river-1987-sunrise`. Letters, numbers and dashes
+   are safest. It is case-sensitive.
+4. **Add secret**.
+5. Rebuild (§2c). **The passphrase only works in APKs built after the secret was saved.** An APK built earlier
+   says *"Developer unlock isn't set up in this build"* (older versions said "Wrong passphrase").
+
+### 2b. Built-in catalog URL (variable)
+1. **Settings → Secrets and variables → Actions → Variables tab → New repository variable**.
+2. Name: `DIVIORA_CATALOG_URL`. Value: the full https address of your `catalog.json` (see §4), for example
+   `https://ms2022singh.github.io/diviora-content/catalog.json`.
+3. **Add variable**, then rebuild (§2c). If the variable is missing, apps use the bundled demo catalog.
+
+### 2c. Rebuild the installers
+- **Actions** tab → **Build installers** (left list) → **Run workflow** → branch `main` → **Run workflow**.
+  Any push to `main` also rebuilds.
+- Wait for the green tick (about 15–25 minutes). Open the run → job **android** → step **Build APK**. The log shows
+  `Developer unlock: enabled` and `Catalog: https://…`. If you see a yellow warning *"DIVIORA_DEV_PASSPHRASE secret is not set"*, repeat 2a.
+- The new files replace the old ones at **Releases → latest**.
+
+## 3. Content sources: the three developer methods
+
+### Method A: publish content to **every user** (built-in catalog)
+1. Create and host your catalog (§4).
+2. Set the `DIVIORA_CATALOG_URL` variable (§2b).
+3. Rebuild (§2c).
+4. Users install or update from the Releases page. Their app shows your content in **Library → Online** and on Home.
+5. From then on, edit only `catalog.json` on your server: every installed app picks up changes at start-up and every
+   6 hours, with no rebuild. Rebuild again only if the catalog **URL** changes.
+
+### Method B: test a catalog on **your own phone** (release APK + passphrase)
+1. Do §2a once and install an APK built afterwards.
+2. In DIVIORA: **Settings** → scroll to **About** → tap the line **DIVIORA Music 0.x.x** **7 times** quickly.
+3. Enter your passphrase → **Unlock**. You see *"Developer options unlocked"*.
+4. **Settings → Developer options → Content sources** appears. Paste a catalog URL (https only) → **Add source**.
+   The message shows how many items were added. Check **Library → Online**.
+5. **Refresh all** reloads every source immediately. **Remove** deletes a test source and its items from this phone.
+6. When finished, tap **Lock developer options**. Test sources are deleted from the phone at the next sync.
+   Sources added this way exist **only on that phone**. To reach users, use Method A.
+
+### Method C: debug build over USB (no passphrase needed)
+1. On a computer with the Android SDK: `./gradlew :app:assembleDebug`
+2. Enable **Developer options → USB debugging** on the phone, connect it by USB, then run
+   `adb install -r app/build/outputs/apk/debug/app-debug.apk`
+3. The debug app ("DIVIORA Music", package `com.diviora.music.debug`) installs **next to** the normal app and
+   always shows **Settings → Developer options**. Never share debug APKs with users.
+
+## 4. Creating a catalog, step by step
+A catalog is one text file, `catalog.json`, that lists your media files. Your media and the catalog must be reachable
+over **https://**.
+
+### 4a. Easiest hosting: GitHub Pages (free)
+1. On github.com → **+** (top right) → **New repository** → name `diviora-content` → **Public** → tick **Add a README file** →
+   **Create repository**. Public is required because phones download the files directly.
+2. Upload media: **Add file → Upload files** → drag MP3 / M4A / MP4 files → **Commit changes**.
+   - Each file may be up to 100 MB (GitHub limit). Use simple names without spaces: `morning-song-01.mp3`.
+3. Turn on Pages: repo **Settings → Pages** → *Source: Deploy from a branch* → *Branch: `main`*, folder `/ (root)` → **Save**.
+   After 1–2 minutes the page shows *"Your site is live at https://ms2022singh.github.io/diviora-content/"*.
+4. Each file's address is that site address plus the file name, for example
+   `https://ms2022singh.github.io/diviora-content/morning-song-01.mp3`. Open it in a browser and it should play or download.
+5. Create the catalog: **Add file → Create new file** → name `catalog.json` → paste the template from §4c → edit → **Commit changes**.
+6. Its address is `https://ms2022singh.github.io/diviora-content/catalog.json`. Opening it in a browser shows the text.
+7. Use this address in Method A (variable) or Method B (test on phone).
+
+Other hosts work the same way: your own web server, Amazon S3 / CloudFront, Cloudflare R2, Google Cloud Storage,
+Firebase Hosting, Bunny CDN. Upload the files, make them publicly readable over https, and use their URLs.
+
+### 4b. Field reference
+Top level:
+| Field | Required | Meaning |
+|---|---|---|
+| `version` | yes | Always `1` |
+| `name` | yes | Section title shown to users, for example `"DIVIORA Featured"` |
+| `description` | no | For your own notes |
+| `items` | yes | List of media (below), up to 5000 |
+| `playlists` | no | Ready-made playlists that appear in users' Playlists tab as "<name> · <playlist>" |
+
+Each item:
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | Unique, never reused, e.g. `"song-001"`. Changing it makes users lose that item's favourite or schedule. |
+| `title` | yes | Shown name |
+| `url` | yes | Direct https link to the file or stream |
+| `type` | no (default `audio`) | `audio`, `video` or `stream` (live radio or live video) |
+| `artist` | no | Artist or channel |
+| `album` | no | Group name. Items with the same album appear together as a Home section. |
+| `artwork` | no | https link to a square JPG/PNG (500×500 is ideal) |
+| `durationMs` | no | Length in milliseconds (shown before playing) |
+| `license` | no | Your own note about rights |
+
+Playlist: `{ "id": "best", "title": "Best of", "itemIds": ["song-001", "song-002"] }`
+
+Formats: Android plays MP3, M4A/AAC, OGG/Opus, FLAC, WAV, MP4, WebM, MKV, HLS `.m3u8`, DASH `.mpd` and Icecast.
+Desktop plays MP3, M4A/AAC, WAV, AIFF, MP4 (H.264) and HLS. For both platforms, use **MP3 or M4A for audio and MP4 (H.264/AAC) for video**.
+
+### 4c. Template (copy and edit)
+```json
+{
+  "version": 1,
+  "name": "DIVIORA Featured",
+  "items": [
+    { "id": "song-001", "type": "audio", "title": "Morning Song", "artist": "My Band", "album": "Morning",
+      "url": "https://ms2022singh.github.io/diviora-content/morning-song-01.mp3",
+      "artwork": "https://ms2022singh.github.io/diviora-content/art/morning.jpg" },
+    { "id": "video-001", "type": "video", "title": "Welcome video", "album": "Videos",
+      "url": "https://ms2022singh.github.io/diviora-content/welcome.mp4" },
+    { "id": "radio-001", "type": "stream", "title": "My live radio", "url": "https://stream.example.com/live" }
+  ],
+  "playlists": [
+    { "id": "morning", "title": "Morning mix", "itemIds": ["song-001"] }
+  ]
+}
+```
+JSON rules: every text in "double quotes", a comma between items but **no comma after the last one**, and matching `{ }` / `[ ]`.
+
+### 4d. Check before publishing
+- Validator (in this private repo): `python3 scripts/validate-catalog.py catalog.json` should end with `OK`.
+- Or paste the file into any online JSON validator to catch missing commas or quotes.
+- Then use Method B to see it on your phone before telling users.
+
+### 4e. What can't go in a catalog
+YouTube, Spotify, Gaana, Amazon Music and JioSaavn **page links** are not media files. The validator rejects them.
+Users can still add YouTube/Spotify/SoundCloud links themselves (**Library → +**), and those play in the official embedded players.
+Publish only content you own or are licensed to distribute.
+
+## 5. Updating, removing and checking content
+- **Add:** upload the file, add an item with a **new** `id`, commit. Users see it within 6 hours, or immediately after reopening the app.
+- **Change:** edit title/artwork/url, keeping the same `id`.
+- **Remove:** delete the item from `catalog.json`. It disappears from users' libraries and routines at the next sync.
+- **Where errors show:** Developer options → Content sources shows each source's item count, last update time and
+  any error (for example "Server answered HTTP 404" or "Not a valid DIVIORA catalog").
+- GitHub Pages may take a minute to publish a commit, and phones can cache for a few minutes.
+
+## 6. Building and releasing
+| Task | Command (Windows: use `gradlew.bat`) |
+|---|---|
+| Tests + Android lint | `./gradlew check :desktop:test` |
+| Android release APK | `./gradlew :app:assembleRelease` |
+| Desktop app (run) | `./gradlew -Pdiviora.skipAndroid=true :desktop:run` |
+| Desktop installer for this OS | `./gradlew -Pdiviora.skipAndroid=true :desktop:packageMsi` / `packageDmg` / `packageDeb` |
+| Local build with your catalog/passphrase | add `-Pdiviora.catalogUrl=https://… -Pdiviora.devPassphrase=…` (never commit these) |
+
+Release flow: branch → merge into `develop` → merge into `main` → **Build installers** publishes to Releases → latest.
+Bump `diviora.versionName` and `diviora.versionCode` in `gradle.properties` for each release; versionCode must always increase.
+APKs on Releases use the public sideload key. For Google Play, create a private `release.jks`, store it as the
+`DIVIORA_KEYSTORE_BASE64`, `DIVIORA_KEYSTORE_PASSWORD`, `DIVIORA_KEY_ALIAS` and `DIVIORA_KEY_PASSWORD` secrets, and push a `v*` tag (release.yml).
+
+## 7. Developer options on desktop
+Start DIVIORA with the environment variable `DIVIORA_DEVELOPER=1`, then open **Settings**.
+- Windows (cmd): `set DIVIORA_DEVELOPER=1 && "%LOCALAPPDATA%\DIVIORA Music\DIVIORA Music.exe"` (or the install folder you chose)
+- macOS: `DIVIORA_DEVELOPER=1 "/Applications/DIVIORA Music.app/Contents/MacOS/DIVIORA Music"`
+- Linux: `DIVIORA_DEVELOPER=1 "/opt/diviora-music/bin/DIVIORA Music"`
+
+## 8. Troubleshooting
+| Symptom | Fix |
+|---|---|
+| "Developer unlock isn't set up in this build" | The APK was built without the secret. Do §2a, then §2c, and install the new APK. |
+| "Wrong passphrase" | The passphrase is case-sensitive; check spaces. Changing the secret requires a rebuild and reinstall. |
+| Online tab empty | Check the `DIVIORA_CATALOG_URL` value, open the URL in a browser, run the validator, and use Method B to see the error text. |
+| An item shows `ERROR_CODE_IO_BAD_HTTP_STATUS` | Its `url` returns an error (wrong name or private file). Open the URL in a browser. |
+| Build installers: macOS job "not acquired by runner" | A GitHub capacity issue. Run the workflow again later (Actions → Run workflow). |
+
+## 9. Security notes
+- The passphrase is stored in the APK only as a salted SHA-256 hash. Use a long passphrase (4+ words), because a short one can be guessed.
+- Unlocking only enables per-device test sources. It never changes what other users see.
+- The sideload signing key is public on purpose. Never use it for the Play Store.
+- Rotate the passphrase by changing the secret and rebuilding.
