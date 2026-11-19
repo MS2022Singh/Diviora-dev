@@ -4,6 +4,8 @@
 > `Diviora` repository: anything in a public repository can be read by anyone.
 
 Contents
+0. How your changes reach users (automatic updates)
+0b. Publish your own folder to every user (step by step)
 1. What is public and what is private
 2. One-time GitHub setup (secrets and variables)
 3. Content sources: the three developer methods, step by step
@@ -13,6 +15,109 @@ Contents
 7. Developer options on desktop
 8. Troubleshooting
 9. Security notes
+
+---
+
+## 0. How your changes reach users (automatic updates)
+| You change… | Reaches installed apps… | How |
+|---|---|---|
+| **Content** (files in your folder / `catalog.json`) | **Automatically**: when the app starts and every hour while online (users can also tap **Library → Online → ⟳ Refresh**) | Run the publisher (§0b). No rebuild, no reinstall. |
+| **The app** (new features, fixes) | **Automatically offered**: apps check once a day and at every start | Push to `main` with a higher `diviora.versionCode`. GitHub builds the installers and publishes `version.json`. |
+
+What users see for an app update:
+- **Android:** an *"Update available"* banner on Home and a notification → **Download** → **Install** → Android's confirm
+  screen. The first time only, Android asks to allow DIVIORA to install apps ("Allow from this source"). Android does
+  not allow sideloaded apps to update **silently**; the user always taps Install. Library, playlists and routines are kept.
+- **Desktop:** a banner *"DIVIORA Music x.y.z is available"* → **Download update** → run the installer.
+- Only Google Play can update fully in the background. That needs a Play Console account (one-time $25), the private
+  signing key (§6) and Play review.
+
+Requirements: the `Diviora` repository and its Releases page must stay **public** (apps read
+`https://github.com/MS2022Singh/Diviora/releases/latest/download/version.json`), and every release needs a **higher**
+`diviora.versionCode` in `gradle.properties`.
+
+## 0b. Publish your own folder to every user (step by step)
+**The idea:** users' apps cannot reach files on your computer, because your PC is not on the internet. So your folder is
+**copied to free web hosting** (GitHub Pages), and the app streams it from there. One script does the copying and writes
+the `catalog.json` for you, so you never edit JSON by hand. Users can **stream only**: DIVIORA has no download button.
+
+> ⚠️ Only publish audio/video you own or have permission to distribute. Re-publishing downloaded songs, films or
+> videos that belong to someone else is copyright infringement, even if you edited them.
+
+### Part 1: install three free tools (once)
+1. **Python 3**: https://www.python.org/downloads/ → install. On Windows tick **"Add python.exe to PATH"**.
+2. **GitHub Desktop**: https://desktop.github.com/ → install → **Sign in to GitHub.com** with your MS2022Singh account.
+   (Advanced users can use plain Git instead.)
+3. *(Optional but recommended)* **FFmpeg**, which gives better titles, artists and durations from file tags.
+   Windows: `winget install Gyan.FFmpeg` · macOS: `brew install ffmpeg` · Ubuntu: `sudo apt install ffmpeg`.
+
+### Part 2: create your content website (once)
+1. github.com → **+** → **New repository** → name **`diviora-content`** → **Public** → tick **Add a README file** → **Create repository**.
+2. In that repo: **Settings → Pages** → *Source:* **Deploy from a branch** → *Branch:* **main**, **/(root)** → **Save**.
+   After 1–2 minutes it shows **"Your site is live at https://ms2022singh.github.io/diviora-content/"**.
+3. GitHub Desktop → **File → Clone repository** → pick `MS2022Singh/diviora-content` → choose a local path, for example
+   `D:\diviora-content` (Windows) or `~/diviora-content` (Mac/Linux) → **Clone**.
+4. Put `publish_content.py` (in this private repo's `scripts/` folder) somewhere handy, e.g. `D:\diviora-tools\`.
+
+### Part 3: organise your folder
+```
+D:\My Media\                ← the folder you publish (your originals are never changed)
+   Bhajans\                  ← each subfolder becomes an album and a playlist
+      cover.jpg              ← optional artwork for this folder (folder.jpg / cover.jpg / front.jpg)
+      Lata Mangeshkar - Aarti.mp3     ← "Artist - Title" names give artist + title
+      01 - Om Jai Jagdish.mp3
+   Videos\
+      Morning Prayer.mp4
+```
+- Best formats for every device: **MP3 or M4A** for audio, **MP4 (H.264/AAC)** for video. FLAC/OGG/WebM/MKV play on Android only.
+- Keep each file **under 100 MB** and the total **under about 1 GB** (GitHub limits). For more, see Part 7.
+
+### Part 4: publish (first time)
+Open a terminal (Windows: **Start → "Terminal"** or **Command Prompt**; Mac: **Terminal**) and run one line:
+
+Windows:
+```bat
+py D:\diviora-tools\publish_content.py --source "D:\My Media" --site "D:\diviora-content" --base-url https://ms2022singh.github.io/diviora-content/ --name "DIVIORA Featured"
+```
+macOS / Linux:
+```bash
+python3 ~/diviora-tools/publish_content.py --source ~/"My Media" --site ~/diviora-content --base-url https://ms2022singh.github.io/diviora-content/ --name "DIVIORA Featured"
+```
+It prints something like `12 items (10 audio, 2 video), 2 playlists, 85.3 MB` and the **Catalog URL**. Fix any `WARN` lines it shows.
+
+Then upload: open **GitHub Desktop** → it shows the changed files → type a summary such as *"First content"* → **Commit to
+main** → **Push origin**. (Or add `--push` to the command if you use plain Git; it commits and pushes for you.)
+
+Wait about a minute, then open `https://ms2022singh.github.io/diviora-content/catalog.json` in a browser: you should see your list.
+
+### Part 5: connect it to the app (once)
+1. `Diviora` repo → **Settings → Secrets and variables → Actions → Variables → New repository variable** →
+   name `DIVIORA_CATALOG_URL`, value `https://ms2022singh.github.io/diviora-content/catalog.json` → **Add variable**.
+2. **Actions → Build installers → Run workflow** (main). When it is green, the new installers point at your content.
+   Because each build gets a higher version number, already-installed apps get the **"Update available"** banner, so
+   existing users switch to your content after tapping Update. New users get it directly.
+3. *(Optional, before step 2)* Check it on your phone: unlock **Developer options** (§3 Method B) → **Content sources** →
+   paste the catalog URL → **Add source** → see **Library → Online**.
+
+### Part 6: change content later (every time)
+1. Add, replace, rename or delete files in `D:\My Media`.
+2. Run the same command as Part 4.
+3. GitHub Desktop → **Commit to main** → **Push origin**.
+4. Done. Every installed app shows the change at its next start or within an hour. **No rebuild, no app update.**
+   (Renamed or moved files count as new items, so favourites and schedules on the old ones are dropped.)
+
+### Part 7: bigger libraries (more than ~1 GB, or files over 100 MB)
+Use storage built for media, for example **Cloudflare R2** (10 GB free, no download fees):
+1. Create an R2 bucket, enable its public **r2.dev** URL (or connect your own domain), and note the address,
+   e.g. `https://pub-xxxx.r2.dev/`.
+2. Run the publisher with `--site D:\diviora-r2 --base-url https://pub-xxxx.r2.dev/` (a plain folder, no git).
+3. Upload the folder's contents to the bucket with the Cloudflare dashboard or `rclone sync D:\diviora-r2 r2:your-bucket`.
+4. Use `https://pub-xxxx.r2.dev/catalog.json` as `DIVIORA_CATALOG_URL` (Part 5).
+
+### Part 8: why not serve straight from my PC?
+Possible, but not recommended: your PC would need to be on 24/7, reachable from the internet over HTTPS (router port
+forwarding or a tunnel such as Cloudflare Tunnel with your own domain), and fast enough for all users at once. If it is
+off, every user loses the content. Hosting (Parts 2–7) avoids all of that and is free at this scale.
 
 ---
 
@@ -151,7 +256,7 @@ Desktop plays MP3, M4A/AAC, WAV, AIFF, MP4 (H.264) and HLS. For both platforms, 
 JSON rules: every text in "double quotes", a comma between items but **no comma after the last one**, and matching `{ }` / `[ ]`.
 
 ### 4d. Check before publishing
-- Validator (in this private repo): `python3 scripts/validate-catalog.py catalog.json` should end with `OK`.
+- Validator (in this private repo): `python3 scripts/validate-catalog.py catalog.json` should end with `OK`. The publisher (§0b) writes the catalog for you, so most people never need §4c.
 - Or paste the file into any online JSON validator to catch missing commas or quotes.
 - Then use Method B to see it on your phone before telling users.
 
