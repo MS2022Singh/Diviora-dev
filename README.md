@@ -5,7 +5,7 @@
 
 Contents
 0. How your changes reach users (automatic updates)
-0a. Optional: private code with a public download repository
+0a. Public download repository Diviora-releases
 0b. Publish your own folder to every user (step by step)
 0c. Create the private Diviora-dev repository (step by step)
 0d. Downloads: allow or block offline saving (developer switch)
@@ -40,30 +40,19 @@ Requirements: apps read `version.json` from the repository the installers are pu
 `https://github.com/MS2022Singh/Diviora/releases/latest/download/version.json`; the build sets this automatically, see §0a.
 That repository must be **public**, and every release needs a **higher** `diviora.versionCode` in `gradle.properties`.
 
-## 0a. Optional: keep the code private with a separate public download repository
-**Current setup (no action needed):** `Diviora` is public and installers are published to its own Releases page
-(https://github.com/MS2022Singh/Diviora/releases/latest).
+## 0a. Public download repository `Diviora-releases` (set up)
+`https://github.com/MS2022Singh/Diviora-releases` now has the install guide as its front page and a **Mirror releases**
+job. Every hour (at minute 17), or when you click **Actions → Mirror releases → Run workflow** there, it copies the newest
+release (all installers and `version.json`) from `Diviora`. No token is needed while `Diviora` is public.
 
-Do the steps below **only if you want to make `Diviora` private**. Users then download from a separate **public**
-repository holding just the installers and the install guide. Set it up **before** switching `Diviora` to private:
-while `Diviora` is private, its Releases page and `version.json` are unreachable for users and apps.
-1. github.com → **+** → **New repository** → name **`Diviora-releases`** → **Public** → tick **Add a README file** → **Create repository**.
-2. Create a token that can publish there: your profile picture → **Settings → Developer settings → Personal access tokens →
-   Fine-grained tokens → Generate new token**.
-   - Token name: `diviora-releases-publisher` · Expiration: 1 year (set a calendar reminder to renew it)
-   - **Repository access → Only select repositories → `MS2022Singh/Diviora-releases`**
-   - **Permissions → Repository permissions → Contents → Read and write**
-   - **Generate token** → **copy it now** (it is shown only once).
-3. `Diviora` repo → **Settings → Secrets and variables → Actions → Secrets → New repository secret** → name **`RELEASES_TOKEN`**,
-   paste the token → **Add secret**.
-4. `Diviora` → **Actions → Build installers → Run workflow** (main). When it is green, the files and the install guide appear at
-   **https://github.com/MS2022Singh/Diviora-releases/releases/latest**. Share that link with users.
-5. If a build log says *"Tag creation … is blocked by repository rules"*, open that repository's **Settings → Rules → Rulesets**
-   and delete or disable the tag ruleset (or add *Repository admin* as a bypass).
+Share either link with users. Both always hold the newest version:
+- https://github.com/MS2022Singh/Diviora/releases/latest
+- https://github.com/MS2022Singh/Diviora-releases/releases/latest (installers only, no code)
 
-Every later push to `main` publishes a new version there (tag `v<version>`), and apps built from then on check it for updates.
-Apps installed earlier keep checking the old location, so users install the first build from the new location by hand once.
-
+**If you later make `Diviora` private:** the mirror can no longer read it. Before switching, create a fine-grained token
+(your picture → Settings → Developer settings → Personal access tokens → Fine-grained → *Only select repositories:*
+`Diviora-releases` → *Contents: Read and write*) and save it in **Diviora** as the secret **`RELEASES_TOKEN`**. From then on,
+`Diviora` pushes each release straight to `Diviora-releases`, and new apps check that repository for updates.
 
 ## 0b. Publish your own folder to every user (step by step)
 **The idea:** users' apps cannot reach files on your computer, because your PC is not on the internet. So your folder is
@@ -81,7 +70,8 @@ the `catalog.json` for you, so you never edit JSON by hand. Users can **stream o
    Windows: `winget install Gyan.FFmpeg` · macOS: `brew install ffmpeg` · Ubuntu: `sudo apt install ffmpeg`.
 
 ### Part 2: create your content website (once)
-1. github.com → **+** → **New repository** → name **`diviora-content`** → **Public** → tick **Add a README file** → **Create repository**.
+1. ✅ Done: **`MS2022Singh/diviora-content`** exists. It already holds a starter `catalog.json` (6 working demo items),
+   a `media/` folder and `.nojekyll`.
 2. In that repo: **Settings → Pages** → *Source:* **Deploy from a branch** → *Branch:* **main**, **/(root)** → **Save**.
    After 1–2 minutes it shows **"Your site is live at https://ms2022singh.github.io/diviora-content/"**.
 3. GitHub Desktop → **File → Clone repository** → pick `MS2022Singh/diviora-content` → choose a local path, for example
@@ -271,14 +261,25 @@ Anyone who had already downloaded or forked the code while it was public keeps t
 ## 2. One-time GitHub setup
 Open **https://github.com/MS2022Singh/Diviora → Settings** (top menu of the repo; you must be signed in as the owner).
 
-### 2a. Developer passphrase (secret)
-1. **Settings → Secrets and variables → Actions → Secrets tab → New repository secret**.
-2. Name: `DIVIORA_DEV_PASSPHRASE` (exactly, in capitals).
-3. Secret: a long passphrase you will remember, for example `violet-river-1987-sunrise`. Letters, numbers and dashes
-   are safest. It is case-sensitive.
-4. **Add secret**.
-5. Rebuild (§2c). **The passphrase only works in APKs built after the secret was saved.** An APK built earlier
-   says *"Developer unlock isn't set up in this build"* (older versions said "Wrong passphrase").
+### 2a. Developer passphrase (secret): exact clicks
+1. Open **https://github.com/MS2022Singh/Diviora/settings/secrets/actions**. It must be the **Diviora** repository, not
+   Diviora-dev, diviora-content or Diviora-releases.
+2. You are on **Secrets and variables → Actions**, on the **Secrets** tab. Do not use the *Codespaces* or *Dependabot* pages.
+3. Click the green **New repository secret**.
+4. **Name:** `DIVIORA_DEV_PASSPHRASE` (copy it exactly: capitals, underscores, no spaces).
+   **Secret:** your passphrase, e.g. `violet-river-1987-sunrise` (case-sensitive; avoid spaces at the start or end).
+5. Click **Add secret**. It now appears in the list under *Repository secrets*.
+6. Open **https://github.com/MS2022Singh/Diviora/actions/workflows/installers.yml** → **Run workflow** → branch `main` →
+   **Run workflow**. Wait for the green tick (~20 min).
+7. Check: open that run → **android** job → **Build APK** step. It must say **`Developer unlock: enabled`**.
+   A yellow warning *"DIVIORA_DEV_PASSPHRASE is not set"* means steps 1–5 went to the wrong place.
+8. Install the **new** APK from the download page (older APKs never unlock).
+9. In the app: **Settings → About** → tap **DIVIORA Music 0.x.x** 7 times → type the passphrase (tap 👁 to check
+   what you typed) → **Unlock** → *"Developer options unlocked"*.
+
+Common mistakes: the secret was added to another repository; it was saved under *Environments*, *Codespaces* or
+*Dependabot*; the name has a typo; the app was not updated after the rebuild. (The build also accepts a repository
+**variable** with the same name, but a secret is better because nobody can read it back.)
 
 ### 2b. Built-in catalog URL (variable)
 1. **Settings → Secrets and variables → Actions → Variables tab → New repository variable**.
