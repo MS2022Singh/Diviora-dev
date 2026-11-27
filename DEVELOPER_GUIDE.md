@@ -10,6 +10,7 @@ Contents
 0c. Create the private Diviora-dev repository (step by step)
 0d. Downloads: allow or block offline saving (developer switch)
 0e. Google Play distribution: requirements and every step
+0f. Content security: what protects your media, and the secure server (step by step)
 1. What is public and what is private
 2. One-time GitHub setup (secrets and variables)
 3. Content sources: the three developer methods, step by step
@@ -242,6 +243,92 @@ change `diviora.applicationId` in `gradle.properties` **before** step 4.
 3. GitHub secret `PLAY_SERVICE_ACCOUNT_JSON` = the whole JSON file text.
 4. **Actions → Google Play bundle → Run workflow** with track `internal` (or `alpha` = closed, `beta` = open, `production`).
    It uploads as a **draft**; you press **Roll out** in Play Console.
+
+## 0f. Content security: what protects your media, and the secure server (step by step)
+
+### The honest limit
+No app or service can make extraction impossible "by any method". If a person can hear it, they can record it with
+another device's microphone. A rooted phone can also intercept decoded audio. Spotify, Netflix and Apple Music all
+accept this. The goal is what they achieve: no **easy** way to get the files, every link short-lived and tied to the
+app, and DRM for the highest tier.
+
+### Layers built into DIVIORA (0.9.0+)
+| Layer | What it stops | Status |
+|---|---|---|
+| **Private storage + signed links** (Worker below) | Anyone downloading your files from the internet, link sharing, scraping the catalog | You deploy it once (steps below) |
+| **App key** (`X-Diviora-Key`) | Other apps or browsers fetching your catalog | GitHub secret `DIVIORA_CONTENT_KEY` |
+| **Expiring links** (6 h) | Reusing a copied link later | Automatic; the app refreshes before playback |
+| **Encrypted offline copies** | Copying downloaded files off the phone (USB, file manager, backup) | Automatic: AES, key held by the Android Keystore |
+| **Audio capture blocked** | Screen-recorder or audio-capture apps recording DIVIORA's sound (Android 10+) | Automatic |
+| **Screenshots/screen recording blocked** | Recording video or the screen | On by default (`diviora.secureMode=true` in `gradle.properties`) |
+| **Widevine DRM** (optional) | Decrypting the stream itself, even on the network; hardware-protected video on L1 phones | Needs a DRM service (paid), see "Highest tier" |
+| **Desktop** | The desktop app gets signed links and the app key, but no capture blocking or DRM | Treat desktop as lower security, or don't ship protected content there |
+
+GitHub Pages (`diviora-content`) is **public by design**: anyone can download from it. Use it only for free content.
+For protected content, use the secure server.
+
+### Secure server, step by step (Cloudflare: free tier is enough to start)
+**1. Account:** sign up at https://dash.cloudflare.com (free). Add a payment method only if you go beyond the free R2 allowance (10 GB storage).
+
+**2. Private bucket:** Dashboard → **R2 Object Storage** → **Create bucket** → name `diviora-media` → **Create**.
+   Do **not** enable "Public access / r2.dev". The bucket stays private.
+
+**3. Prepare your files** with the publisher in *secure mode* (relative links that only the Worker can sign):
+```bat
+py publish_content.py --source "D:\My Media" --site "D:\diviora-secure" --relative-urls --name "DIVIORA Featured"
+```
+   (add `--allow-download` if users may save encrypted offline copies).
+
+**4. Upload** the folder's contents to the bucket:
+   - Small libraries: R2 → `diviora-media` → **Upload** → drag `catalog.json` and the `media` folder.
+   - Large libraries: R2 → **Manage API tokens** → **Create API token** (Object Read & Write, this bucket) → install **rclone** →
+     `rclone config` (type *s3*, provider *Cloudflare*, paste the keys and the account endpoint) →
+     `rclone sync "D:\diviora-secure" r2:diviora-media --progress`. Re-run after every publish.
+
+**5. Create the Worker:** Dashboard → **Workers & Pages** → **Create** → **Create Worker** → name `diviora-media` → **Deploy** →
+   **Edit code** → delete the sample, paste the whole of `server/cloudflare-worker/worker.js` (this repo) → **Deploy**.
+
+**6. Connect the bucket and secrets:** Worker → **Settings → Bindings → Add → R2 bucket** → variable name `MEDIA`, bucket
+   `diviora-media` → Save. **Settings → Variables and Secrets → Add**:
+   - `SIGNING_KEY` (type **Secret**): a long random value, e.g. from `python -c "import secrets;print(secrets.token_urlsafe(48))"`.
+   - `APP_KEYS` (type **Secret**): another random value, e.g. `secrets.token_urlsafe(24)`. This is your **content key**.
+   - optional `LINK_TTL_SECONDS` (Text): link lifetime, default `21600` (6 h).
+
+**7. Test it** (replace the address with your Worker's, shown on its page, e.g. `https://diviora-media.<you>.workers.dev`):
+```bash
+curl -i https://diviora-media.<you>.workers.dev/catalog.json                                  # → 401 (good: no key)
+curl -s -H "X-Diviora-Key: <APP_KEYS value>" https://diviora-media.<you>.workers.dev/catalog.json   # → catalog with ?exp=…&sig= links
+```
+   Opening a media link from that output works for 6 hours. Changing one character of `sig` gives **403**.
+
+**8. Point the app at it:** `Diviora` → Settings → Secrets and variables → Actions:
+   - **Variables:** `DIVIORA_CATALOG_URL` = `https://diviora-media.<you>.workers.dev/catalog.json`
+   - **Secrets:** `DIVIORA_CONTENT_KEY` = the same value as the Worker's `APP_KEYS`
+   Then **Actions → Build installers → Run workflow**. Users who update get the protected content.
+
+**9. Optional hardening:** a custom domain (Worker → Settings → Domains & Routes); **Security → WAF → Rate limiting rules**
+   (e.g. 300 requests/minute per IP on `/m/*`); **Bots → Bot Fight Mode**. Rotate the content key by adding a new one to `APP_KEYS`
+   (comma-separated), rebuilding the app, and removing the old key after users have updated.
+
+The content key is inside the app, so a skilled person can extract it from the APK. It stops casual and automated access,
+not a determined reverse-engineer. That's why the links also expire and why DRM exists for the highest tier.
+
+### Test locally before deploying
+In this repo: `cd server/cloudflare-worker && node test.mjs` (security tests), or run your publisher output folder as a
+local server: `APP_KEYS=dev-key node local-dev.mjs "D:\diviora-secure" 8787`.
+
+### Highest tier: Widevine DRM (optional, paid)
+For studio-grade protection (the stream itself is encrypted; on Widevine L1 phones video is decoded in protected hardware):
+1. Choose a DRM service, for example PallyCon/DoveRunner, EZDRM, BuyDRM KeyOS, Axinom, or Google's Widevine partners.
+   Expect a monthly fee.
+2. Package each file as encrypted DASH (CENC) with their packager or **Shaka Packager**. The service gives you a
+   *licence URL* and, usually, a token header.
+3. Upload the packaged files (`.mpd` + segments) to the bucket, and in `catalog.json` add to each item:
+```json
+"drm": { "scheme": "widevine", "licenseUrl": "https://license.example.com/widevine", "headers": { "x-drm-token": "…" } }
+```
+DIVIORA plays these on Android automatically. DRM items are stream-only (no offline copy), can't be cast to non-DRM
+receivers, and are skipped by the desktop app.
 
 ---
 

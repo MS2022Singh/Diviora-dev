@@ -65,7 +65,9 @@ def main():
     ap = argparse.ArgumentParser(description="Publish a media folder as DIVIORA online content.")
     ap.add_argument("--source", required=True, help="Your folder with audio/video (subfolders allowed)")
     ap.add_argument("--site", required=True, help="Local clone of your public content repo (e.g. diviora-content)")
-    ap.add_argument("--base-url", required=True, help="Public address of --site, e.g. https://ms2022singh.github.io/diviora-content/")
+    ap.add_argument("--base-url", default="", help="Public address of --site, e.g. https://ms2022singh.github.io/diviora-content/")
+    ap.add_argument("--relative-urls", action="store_true",
+                    help="Secure server mode: write relative URLs (media/...) for the DIVIORA Worker, which signs them per request")
     ap.add_argument("--name", default="DIVIORA Featured", help="Section title users see")
     ap.add_argument("--push", action="store_true", help="git commit and push --site after building")
     ap.add_argument("--allow-download", action="store_true", help="Let users save items for offline playback (default: stream only)")
@@ -73,9 +75,14 @@ def main():
     a = ap.parse_args()
 
     src, site = Path(a.source).expanduser().resolve(), Path(a.site).expanduser().resolve()
-    base = a.base_url if a.base_url.endswith("/") else a.base_url + "/"
-    if not base.startswith("https://"):
-        sys.exit("ERROR: --base-url must start with https://")
+    if a.relative_urls:
+        base = ""
+    else:
+        if not a.base_url:
+            sys.exit("ERROR: give --base-url https://... (public hosting) or --relative-urls (secure Worker server)")
+        base = a.base_url if a.base_url.endswith("/") else a.base_url + "/"
+        if not base.startswith("https://"):
+            sys.exit("ERROR: --base-url must start with https://")
     if not src.is_dir():
         sys.exit(f"ERROR: source folder not found: {src}")
     if site == src or src in site.parents:
@@ -162,7 +169,7 @@ def main():
     if on_github and total > 900 * 1024 * 1024:
         print("WARN  GitHub Pages sites should stay under 1 GB in total; for unlimited size use Cloudflare R2 / S3 / your own server (guide §0b Part 7)")
     print("Downloads for users:", "ALLOWED (offline save)" if a.allow_download else "OFF (stream only)")
-    print("Catalog URL:", base + "catalog.json")
+    print("Catalog URL:", (base + "catalog.json") if base else "<your Worker address>/catalog.json (upload this folder to the private R2 bucket)")
 
     if a.push and not a.dry_run:
         if not (site / ".git").exists():
