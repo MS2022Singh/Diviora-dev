@@ -159,6 +159,10 @@ This keeps this guide, the publisher and the catalog template private, with hist
 Only you (and collaborators you invite under **Settings → Collaborators**) can see it.
 
 ## 0d. Downloads: allow or block offline saving (developer switch)
+**Current setting: downloads are OFF for the whole app** (`diviora.offlineDownloads=false` in `gradle.properties`, since 0.9.1).
+Nobody can download anything, catalog settings below are ignored, and copies from older versions are deleted.
+Only if you ever change that line to `true` do the catalog settings below apply.
+
 By default online items are **stream only**. You decide, for **all users**, in the catalog:
 | Where | Setting | Effect |
 |---|---|---|
